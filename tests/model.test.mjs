@@ -1,5 +1,5 @@
 import { entityTone } from '../src/theme.ts';
-import { deleteSwipeProgress, backSwipeDirection, swipeAxis, keyboardOverlap } from '../src/interaction.ts';
+import { deleteSwipeProgress, backSwipeDirection, swipeAxis, keyboardOverlap, swipedPage } from '../src/interaction.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acknowledge, activeItems, applyWrite, applyWritesMerged, duplicateItems, forgetItem, decodeSaved, doneItems, findListItem, missingItems, doneOverflow, MAX_DONE_ITEMS, edit, emptyState, formatCode, GROUP_ICONS, isGroup, itemSuggestions, listItems, mergeRemote, mergeCategoryOrder, normalizeCode, orderedGroups, planItemMove, reorderShops, STARTER_GROUPS, storeInitials, validName } from '../src/model.ts';
@@ -229,6 +229,16 @@ test('back gestures require deliberate distance or a directional flick and never
   assert.equal(backSwipeDirection(0, -150, 0, -900), null);
 });
 
+
+test('swiping the guide turns one page and stops at both ends', () => {
+  assert.equal(swipedPage(0, 4, -80, 5), 1);
+  assert.equal(swipedPage(2, 4, 80, 5), 1);
+  assert.equal(swipedPage(1, 4, -30, 0, -700), 2);
+  assert.equal(swipedPage(1, 4, -30, 0), 1);
+  assert.equal(swipedPage(1, 4, 5, 120), 1);
+  assert.equal(swipedPage(0, 4, 200, 0), 0);
+  assert.equal(swipedPage(3, 4, -200, 0), 3);
+});
 
 test('zero-distance activation does not prematurely lock the back gesture axis', () => {
   assert.equal(swipeAxis(0, 0), 0);

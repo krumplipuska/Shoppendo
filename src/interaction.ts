@@ -16,6 +16,12 @@ export function backSwipeDirection(x: number, y: number, velocityX = 0, velocity
   } else if (y >= 96 || (y > 24 && velocityY > 750)) return 'down';
   return null;
 }
+// Page to show after a swipe: left goes forward, right goes back, and the ends stay put.
+export function swipedPage(page: number, count: number, x: number, y: number, velocityX = 0) {
+  const direction = backSwipeDirection(x, y, velocityX);
+  const next = page + (direction === 'left' ? 1 : direction === 'right' ? -1 : 0);
+  return Math.max(0, Math.min(count - 1, next));
+}
 export function shouldStartListPull(x: number, y: number, scrollY: number) {
   'worklet';
   return scrollY <= 1 && y > 18 && y > Math.abs(x) * 1.5;

@@ -1,10 +1,11 @@
 // "How it works" popup: a short step-by-step guide opened from the info button on Stores.
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useMemo, useRef, useState } from 'react';
+import { Animated as NativeAnimated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInLeft, FadeInRight, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Button, Icon, Sheet, type IconName } from '../ui';
 import { colors as c, fonts as f, entityTone } from '../theme';
 import { fadeIn } from '../drag';
+import { swipedPage } from '../interaction';
 
 // Sample categories reuse the app's deterministic accent colours, like real groups do.
 const SAMPLE = [
@@ -63,40 +64,82 @@ function OrderPreview() {
 
 const STEPS = [
   { title: 'Welcome to Shoppendo', Preview: WelcomePreview,
-    body: 'Keep one list for each store, sorted in the order you walk through it. Your lists are saved on this phone.' },
+    body: "Make a shopping list for each store you visit. Your items appear in the order you walk past them, so there's no going back and forth." },
   { title: 'Create a store', Preview: StorePreview,
-    body: 'Tap Add store, type a name, and choose Create store. New stores start with six categories. To use a list someone shared with you, choose Join by ID.' },
+    body: "Tap Add store and give it a name. If someone has shared a list with you, tap Join by ID and enter their code." },
   { title: 'Add list items', Preview: ItemsPreview,
-    body: 'Open a store and tap Add item, pick a category, and press Return to add the next one. Tick items as they go in your basket: Shoppendo learns your usual order and places items to match next time. ⋯ → All items adds past items back.' },
+    body: "Open a store, tap Add item and type what you need. Tick things off as you put them in your basket." },
   { title: 'Set the store order', Preview: OrderPreview,
-    body: 'In a store, tap Store order, then hold and drag categories into the order of your route. Each store keeps its own order, and your list follows it.' },
+    body: "Tap Store order, then hold and drag the categories to match the way you walk through the store. Your list will follow the same order." },
 ];
 
+// New pages arrive from the side they were swiped in from.
+const fromRight = FadeInRight.duration(180).reduceMotion(ReduceMotion.System);
+const fromLeft = FadeInLeft.duration(180).reduceMotion(ReduceMotion.System);
+
 export function Tutorial({ close }: { close: () => void }) {
-  const [step, setStep] = useState(0);
+  const [{ step, entering }, setPage] = useState<{ step: number; entering: typeof fadeIn | typeof fromRight | typeof fromLeft }>({ step: 0, entering: fadeIn });
+  const goTo = (next: number) => { if (next !== step) setPage({ step: next, entering: next > step ? fromRight : fromLeft }); };
+  const reducedMotion = useReducedMotion();
+  // Each page gets its own position, so a new page always starts centred whatever the last one was doing.
+  const drag = useMemo(() => new NativeAnimated.Value(0), [step]);
+  const latest = useRef({ step, goTo, reducedMotion, drag }); latest.current = { step, goTo, reducedMotion, drag };
+  // In a browser, a swipe that starts on a button still ends in a click, which would press the new page's button.
+  const swipedAt = useRef(0);
+  const press = (action: () => void) => () => { if (Date.now() - swipedAt.current > 100) action(); };
+  const [pan] = useState(() => {
+    const settle = () => NativeAnimated.timing(latest.current.drag, { toValue: 0, duration: latest.current.reducedMotion ? 0 : 160, useNativeDriver: false }).start();
+    return PanResponder.create({
+      // On phones, Modal takes any touch nobody claims at the start, and then moves are never offered here.
+      onStartShouldSetPanResponder: () => true,
+      // Capture, so a swipe that starts on Next or Back turns the page instead of pressing it.
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => latest.current.drag.stopAnimation(),
+      onPanResponderMove: (_, { dx, dy }) => {
+        if (latest.current.reducedMotion) return;
+        const atEnd = dx > 0 ? latest.current.step === 0 : latest.current.step === STEPS.length - 1;
+        // Mostly vertical movement isn't a swipe, so the page stays put.
+        latest.current.drag.setValue(Math.abs(dx) <= Math.abs(dy) ? 0 : atEnd ? dx * 0.2 : dx);
+      },
+      onPanResponderRelease: (_, { dx, dy, vx }) => {
+        swipedAt.current = Date.now();
+        const next = swipedPage(latest.current.step, STEPS.length, dx, dy, vx * 1000);
+        if (next === latest.current.step) settle(); else latest.current.goTo(next);
+      },
+      onPanResponderTerminate: settle,
+    });
+  });
   const last = step === STEPS.length - 1;
   const { title, body, Preview } = STEPS[step];
   return <Sheet visible title="How it works" onClose={close}>
-    <Animated.View key={step} entering={fadeIn} style={t.step} accessibilityLiveRegion="polite">
-      <View style={t.preview} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden><Preview /></View>
-      <Text style={t.stepCount}>Step {step + 1} of {STEPS.length}</Text>
-      <Text accessibilityRole="header" style={t.title}>{title}</Text>
-      <Text style={t.body}>{body}</Text>
-    </Animated.View>
-    <View style={t.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-      {STEPS.map((_, index) => <View key={index} style={[t.dot, index === step && t.activeDot]} />)}
-    </View>
-    <View style={t.actions}>
-      {step > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Previous step" onPress={() => setStep(step - 1)} style={t.back} hitSlop={4}>
-        <Text style={t.backText}>Back</Text>
-      </Pressable>}
-      <View style={t.flex}><Button label={last ? 'Finish' : 'Next'} onPress={() => last ? close() : setStep(step + 1)} /></View>
+    <View {...pan.panHandlers} collapsable={false} style={t.pages}>
+      <View style={t.clip}><NativeAnimated.View key={step} style={{ transform: [{ translateX: drag }] }}>
+        <Animated.View entering={entering} style={t.step} accessibilityLiveRegion="polite">
+          <View style={t.preview} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden><Preview /></View>
+          <Text style={t.stepCount}>Step {step + 1} of {STEPS.length}</Text>
+          <Text accessibilityRole="header" style={t.title}>{title}</Text>
+          <Text style={t.body}>{body}</Text>
+        </Animated.View>
+      </NativeAnimated.View></View>
+      <View style={t.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        {STEPS.map((_, index) => <View key={index} style={[t.dot, index === step && t.activeDot]} />)}
+      </View>
+      <View style={t.actions}>
+        {step > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Previous step" onPress={press(() => goTo(step - 1))} style={t.back} hitSlop={4}>
+          <Text style={t.backText}>Back</Text>
+        </Pressable>}
+        <View style={t.flex}><Button label={last ? 'Finish' : 'Next'} onPress={press(() => last ? close() : goTo(step + 1))} /></View>
+      </View>
     </View>
   </Sheet>;
 }
 
 const t = StyleSheet.create({
   flex: { flex: 1 }, gap: { gap: 10 },
+  pages: { gap: 14, userSelect: 'none' },
+  // Reaches the sheet's edges, so a dragged page is cut off there and not at the text margin.
+  clip: { marginHorizontal: -24, paddingHorizontal: 24, overflow: 'hidden' },
   step: { gap: 6 },
   // Fixed minimum heights keep the sheet from jumping as steps change.
   preview: { minHeight: 206, justifyContent: 'center', padding: 14, marginBottom: 10, borderRadius: 16, backgroundColor: c.background, borderWidth: 1, borderColor: c.border },
