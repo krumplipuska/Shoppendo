@@ -29,7 +29,8 @@ module.exports = config => withAppBuildGradle(config, gradle => {
     if (!pattern.test(src)) throw new Error(`with-android-upload-signing: could not find ${pattern} in app/build.gradle`);
     src = src.replace(pattern, value);
   };
-  replace(/(buildTypes \{[\s\S]*?release \{[\s\S]*?)signingConfig signingConfigs\.debug/, '$1signingConfig uploadKeyFile.exists() ? signingConfigs.release : signingConfigs.debug');
+  // Other plugins (expo-iap) may already have rewritten it as `signingConfig = signingConfigs.debug`.
+  replace(/(buildTypes \{[\s\S]*?release \{[\s\S]*?)signingConfig(?:\s*=)?\s+signingConfigs\.debug/, '$1signingConfig = uploadKeyFile.exists() ? signingConfigs.release : signingConfigs.debug');
   replace(/signingConfigs \{/, `signingConfigs {${RELEASE_CONFIG}`);
   replace(/^android \{/m, `${LOAD}android {`);
   gradle.modResults.contents = src;

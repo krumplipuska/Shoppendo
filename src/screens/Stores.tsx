@@ -13,6 +13,8 @@ import { type Drag, accepts, DRAG_DELAY, fadeIn, fadeOut, useHoldDrag, EntryAnim
 import { ShareShop } from '../components/ShareShop';
 import { Tutorial } from '../components/Tutorial';
 import { StoreBanner } from '../components/StoreBanner';
+import { UpgradeButton, UpgradeSheet } from '../components/Upgrade';
+import { canUpgrade, simulated, usePremium } from '../premium';
 
 export function AddStore({ open, close }: { open: (id: string) => void; close: () => void }) {
   const [mode, setMode] = useState<'new' | 'join'>('new');
@@ -128,10 +130,16 @@ export const ShopList = memo(function ShopList({ open, onBannerHeight }: { open:
   const [sharing, setSharing] = useState<string | null>(null);
   const sharedShop = data.shops.find(shop => shop.id === sharing);
   const [tutorial, setTutorial] = useState(false);
+  const [upgrading, setUpgrading] = useState(false);
+  const premium = usePremium();
   return <EntryAnimation.Provider value={entryGate}><ItemDragContext.Provider value={dragList}><View style={s.storesPage}>
-    <View style={s.homeHeader}><View style={s.titleRow}><View style={s.flex}><Text accessibilityRole="header" style={s.title}>Stores</Text><Text style={s.homeSubtitle}>A picking order for every store.</Text></View>
-      <IconButton icon="info" label="How Shoppendo works" onPress={() => setTutorial(true)} style={s.infoButton} />
-    </View></View>
+    <View style={s.homeHeader}><View style={s.titleRow}><Text accessibilityRole="header" style={[s.title, s.flex]}>Stores</Text>
+      <View style={s.homeActions}>
+        {/* The dev build keeps the button after its test purchase: the popup is where ads are brought back. */}
+        {canUpgrade && premium.ready && (!premium.adFree || simulated) && <UpgradeButton onPress={() => setUpgrading(true)} />}
+        <IconButton icon="info" label="How Shoppendo works" onPress={() => setTutorial(true)} style={s.infoButton} />
+      </View>
+    </View><Text style={s.homeSubtitle}>A picking order for every store.</Text></View>
     {/* The store list and Add store button share the space above the banner, so neither covers the ad. */}
     <View style={s.flex}>
     <DraxView style={s.flex} draggable={false} receptive={false} onMeasure={dragList.measureViewport}><DraxScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" bounces={false} contentContainerStyle={s.storesContent} style={s.flex}>
@@ -141,9 +149,10 @@ export const ShopList = memo(function ShopList({ open, onBannerHeight }: { open:
     </DraxScrollView></DraxView>
     {!adding && <FloatingAddButton label="Add store" accessibilityLabel="Add or join a store" onPress={() => setAdding(true)} />}
     </View>
-    <StoreBanner onHeight={onBannerHeight} />
+    {premium.ready && !premium.adFree && <StoreBanner onHeight={onBannerHeight} />}
     {adding && <AddStore open={open} close={() => setAdding(false)} />}
     {sharedShop && <ShareShop shop={sharedShop} replaced={setSharing} close={() => setSharing(null)} />}
     {tutorial && <Tutorial close={() => setTutorial(false)} />}
+    {upgrading && <UpgradeSheet close={() => setUpgrading(false)} />}
   </View></ItemDragContext.Provider></EntryAnimation.Provider>;
 });

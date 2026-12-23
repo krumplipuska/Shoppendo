@@ -1,22 +1,21 @@
-// Three builds of one app, picked with APP_VARIANT (default: dev). app.json holds everything shared.
-//   dev   com.tamasbagyinszki.shoppendo.dev   "Shoppendo Dev"   Google test ads; installs next to the store apps
-//   prod  com.tamasbagyinszki.shoppendo       "Shoppendo"       free on Play, real AdMob ads
-//   pro   com.tamasbagyinszki.shoppendo.pro   "Shoppendo Pro"   paid on Play, no ads (the ads SDK isn't even included)
-// Package names are permanent once a build is uploaded to Play Console.
+// Two builds of one app, picked with APP_VARIANT (default: dev). app.json holds everything shared.
+//   dev   com.tamasbagyinszki.shoppendo.dev   "Shoppendo Dev"   Google test ads; installs next to the store app
+//   prod  com.tamasbagyinszki.shoppendo       "Shoppendo"       the store app: real AdMob ads, removable with
+//                                                               the "Remove ads" in-app purchase
+// The ID is the Android package and the iOS bundle ID. It is permanent once a build is uploaded to Play
+// Console or App Store Connect.
 const VARIANTS = {
-  dev: { name: 'Shoppendo Dev', androidPackage: 'com.tamasbagyinszki.shoppendo.dev', ads: 'test' },
-  prod: { name: 'Shoppendo', androidPackage: 'com.tamasbagyinszki.shoppendo', ads: 'live' },
-  pro: { name: 'Shoppendo Pro', androidPackage: 'com.tamasbagyinszki.shoppendo.pro', ads: 'none' },
+  dev: { name: 'Shoppendo Dev', id: 'com.tamasbagyinszki.shoppendo.dev', ads: 'test' },
+  prod: { name: 'Shoppendo', id: 'com.tamasbagyinszki.shoppendo', ads: 'live' },
 };
 const variant = process.env.APP_VARIANT ?? 'dev';
 if (!VARIANTS[variant]) throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(', ')}, not "${variant}".`);
-const { name, androidPackage, ads } = VARIANTS[variant];
+const { name, id, ads } = VARIANTS[variant];
 
 module.exports = ({ config }) => ({
   ...config,
   name,
-  android: { ...config.android, package: androidPackage },
-  // Without ads the AdMob plugin (and, via react-native.config.js, the SDK) is left out.
-  plugins: config.plugins.filter(plugin => ads !== 'none' || (Array.isArray(plugin) ? plugin[0] : plugin) !== 'react-native-google-mobile-ads'),
+  ios: { ...config.ios, bundleIdentifier: id },
+  android: { ...config.android, package: id },
   extra: { ...config.extra, variant, ads },
 });

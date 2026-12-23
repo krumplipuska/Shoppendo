@@ -4,6 +4,7 @@ node_modules/
 .npm-cache/
 .firebase/
 dist/
+/build/
 web-build/
 android/
 ios/

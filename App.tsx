@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DraxProvider } from 'react-native-drax';
 import { useFonts } from 'expo-font';
 import { actions, errorMessage, load, useShops, UNDO_MS } from './src/store';
+import { startPremium, usePremium } from './src/premium';
+import { startAdsConsent } from './src/consent';
 import { Button, EditingSurface, FloatingUndoButton } from './src/ui';
 import { colors as c } from './src/theme';
 import { shopCodeFromLink } from './src/links';
@@ -23,8 +25,44 @@ function Main() {
   const [joining, setJoining] = useState(false);
   const [linkError, setLinkError] = useState('');
   const shop = data.shops.find(s => s.id === selected);
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); void startPremium(); }, []);
+  // Ask for ad consent only when ads will show: never for people who bought Remove ads.
+  const premium = usePremium();
+  const adsWanted = premium.ready && !premium.adFree;
+  useEffect(() => {
+    if (!adsWanted) return;
+    // Offline at launch: keep trying until Google has answered (it does nothing after that).
+    const ask = () => { if (AppState.currentState === 'active') void startAdsConsent(); };
+    void startAdsConsent();
+    const timer = setInterval(ask, 60_000);
+    const subscription = AppState.addEventListener('change', ask);
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [adsWanted]);
   useEffect(() => { if (ready || error) markAppReady(); }, [ready, error]);
+  useEffect(() => {
+    // iPhone browsers scroll the whole page up for the keyboard and can leave it there when a sheet closes
+    // with it, with the Back button out of reach. The app fills the window, so its page never scrolls itself.
+    if (Platform.OS !== 'web') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      // Safari moves the page after its events, so look once things are quiet and nothing is being typed.
+      timer = setTimeout(() => {
+        const typing = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName ?? '');
+        const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+        if (window.scrollY && !typing && !zoomed) window.scrollTo(0, 0);
+      }, 300);
+    };
+    window.addEventListener('scroll', settle);
+    window.addEventListener('focusout', settle);
+    window.visualViewport?.addEventListener('resize', settle);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', settle);
+      window.removeEventListener('focusout', settle);
+      window.visualViewport?.removeEventListener('resize', settle);
+    };
+  }, []);
   useEffect(() => {
     const receive = (url: string | null | undefined) => {
       const code = url && shopCodeFromLink(url);

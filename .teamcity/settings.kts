@@ -6,8 +6,8 @@ import jetbrains.buildServer.configs.kotlin.triggers.vcs
  * Shoppendo Android builds (TeamCity 2026.2, versioned settings).
  *
  *   Android dev   test ads, com.tamasbagyinszki.shoppendo.dev   runs on every push
- *   Android prod  real ads, com.tamasbagyinszki.shoppendo       run by hand, upload the .aab to Play
- *   Android pro   no ads,   com.tamasbagyinszki.shoppendo.pro   run by hand, upload the .aab to Play
+ *   Android prod  real ads (removable by in-app purchase), com.tamasbagyinszki.shoppendo
+ *                 run by hand, upload the .aab to Play
  *
  * Each build runs the tests, then `scripts/build-android.mjs both <variant>`, which makes a signed .aab and
  * .apk plus R8's mapping file, published as artifacts. Builds run on the Mac agent: it has the Android SDK
@@ -19,24 +19,23 @@ import jetbrains.buildServer.configs.kotlin.triggers.vcs
 version = "2026.2"
 
 project {
-    description = "Android builds: dev (test ads), prod (real ads), pro (paid, no ads)"
+    description = "Android builds: dev (test ads) and prod (the Play Store app)"
 
     params {
-        param("android.credentialsDir", "/Users/tamasbagyinszki/Downloads/Shoppendo/credentials")
+        param("android.credentialsDir", "/Volumes/ExternalSSD/AppDevelopment/Shoppendo/credentials")
         param("android.versionCodeOffset", "100")
     }
 
     buildType(AndroidDev)
     buildType(AndroidProd)
-    buildType(AndroidPro)
-    buildTypesOrder = listOf(AndroidDev, AndroidProd, AndroidPro)
+    buildTypesOrder = listOf(AndroidDev, AndroidProd)
 }
 
 open class AndroidBuild(variant: String, title: String, summary: String, onPush: Boolean) : BuildType({
     id("Android_" + variant.replaceFirstChar { it.uppercase() })
     name = title
     description = summary
-    artifactRules = "dist/android/$variant/** => ."
+    artifactRules = "build/android/$variant/** => ."
     buildNumberPattern = "%build.counter%"
 
     vcs {
@@ -61,7 +60,7 @@ open class AndroidBuild(variant: String, title: String, summary: String, onPush:
             name = "Build signed $variant bundle and APK"
             scriptContent = """
                 set -euo pipefail
-                rm -rf dist/android
+                rm -rf build/android
                 export ANDROID_VERSION_CODE=$(( %build.counter% + %android.versionCodeOffset% ))
                 node scripts/build-android.mjs both $variant
             """.trimIndent()
@@ -84,5 +83,4 @@ open class AndroidBuild(variant: String, title: String, summary: String, onPush:
 })
 
 object AndroidDev : AndroidBuild("dev", "Android dev", "Test ads; Shoppendo Dev installs next to the store apps.", onPush = true)
-object AndroidProd : AndroidBuild("prod", "Android prod (ads)", "Free Play Store app with real AdMob ads.", onPush = false)
-object AndroidPro : AndroidBuild("pro", "Android pro (paid, no ads)", "Paid Play Store app without ads or the ads SDK.", onPush = false)
+object AndroidProd : AndroidBuild("prod", "Android prod", "The Play Store app: real AdMob ads, removable with the Remove ads purchase.", onPush = false)

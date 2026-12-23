@@ -1,8 +1,9 @@
 // Build Android release files on this Mac or the TeamCity agent (no cloud).
-//   node scripts/build-android.mjs <aab|apk|both> [dev|prod|pro]     (variant defaults to prod)
+//   node scripts/build-android.mjs <aab|apk|both> [dev|prod]     (variant defaults to prod)
 //     aab   Play Store bundle    apk   installable release APK    both   one Gradle run for both
-//     dev   test ads, .dev app   prod  real ads, the free app     pro    no ads, the paid app
-// Outputs are copied to dist/android/<variant>/shoppendo-<variant>-<versionCode>.<aab|apk>.
+//     dev   test ads, .dev app   prod  the Play Store app (real ads, removable by in-app purchase)
+// Outputs are copied to build/android/ (not dist/: that is the website Firebase Hosting publishes), as
+// build/android/<variant>/shoppendo-<variant>-<versionCode>.<aab|apk>.
 //
 // Version code: Play Console accepts each one once per app. Locally an aab (or both) raises
 // android.versionCode in app.json; commit that. CI sets ANDROID_VERSION_CODE instead: that number is
@@ -15,8 +16,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const [kind, variant = 'prod'] = process.argv.slice(2);
-if (!['aab', 'apk', 'both'].includes(kind) || !['dev', 'prod', 'pro'].includes(variant)) {
-  console.error('Usage: node scripts/build-android.mjs <aab|apk|both> [dev|prod|pro]');
+if (!['aab', 'apk', 'both'].includes(kind) || !['dev', 'prod'].includes(variant)) {
+  console.error('Usage: node scripts/build-android.mjs <aab|apk|both> [dev|prod]');
   process.exit(1);
 }
 const credentials = resolve(process.env.ANDROID_CREDENTIALS_DIR ?? 'credentials');
@@ -54,7 +55,7 @@ try {
 }
 if (ciVersion) writeFileSync('app.json', original);
 
-const out = join('dist', 'android', variant);
+const out = join('build', 'android', variant);
 mkdirSync(out, { recursive: true });
 const built = {
   aab: 'android/app/build/outputs/bundle/release/app-release.aab',

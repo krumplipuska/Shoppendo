@@ -57,6 +57,7 @@ export const s = StyleSheet.create({
   homeHeader: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   // Top-aligned with the title; the negative margin lines the icon up with the store cards' edge.
+  homeActions: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4 },
   infoButton: { alignSelf: 'flex-start', marginTop: -2, marginRight: -14 },
   title: { fontFamily: f.bold, fontSize: 32, lineHeight: 40, color: c.text, flexShrink: 1 },
   storeRows: { gap: STORE_GAP }, storeRow: { minHeight: 88, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: c.white, borderWidth: 1, borderColor: c.border, borderRadius: 14 },

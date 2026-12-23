@@ -37,6 +37,7 @@ export function ShoppingList({ shop, back, replaced }: { shop: Shop; back: () =>
   const { data } = useShops();
   const [sharing, setSharing] = useState(false);
   const [editingStore, setEditingStore] = useState(false);
+  const storeName = useRef({ before: '', typed: '' });
   const [menuOpen, setMenuOpen] = useState(false);
   const [topAdding, setTopAdding] = useState(false);
   const [editingItem, setEditingItem] = useState<string | null>(null);
@@ -52,6 +53,12 @@ export function ShoppingList({ shop, back, replaced }: { shop: Shop; back: () =>
       if (next.some((id, index) => current[index] !== id)) actions.reorder(shop.id, next);
     }
     setCategoryDraft(null);
+  };
+  const renameStore = () => {
+    // Compare with the name the edit started from: leaving it alone must not undo another phone's rename.
+    const name = storeName.current.typed.trim();
+    if (name && name !== storeName.current.before) actions.renameShop(shop.id, name);
+    setEditingStore(false);
   };
   const startSorting = () => { setMenuOpen(false); setCategoryDraft(orderedGroups(shop)); setTopAdding(false); setEditingItem(null); };
   const [arrival, setArrival] = useState<{ id: string; name: string; groupId: string } | null>(null);
@@ -106,12 +113,8 @@ export function ShoppingList({ shop, back, replaced }: { shop: Shop; back: () =>
         <View style={s.headerCopy}>
           {editingStore ? <TextInput accessibilityLabel="Store name" autoFocus selectTextOnFocus defaultValue={shop.name}
             style={[s.title, { padding: 0, lineHeight: undefined, height: 40 }]} maxLength={80} returnKeyType="done" submitBehavior="submit"
-            onSubmitEditing={event => {
-              const name = event.nativeEvent.text.trim();
-              if (!name) return;
-              if (name !== shop.name) actions.renameShop(shop.id, name);
-              setEditingStore(false);
-            }} onBlur={() => setEditingStore(false)} /> : <Text accessibilityRole="header" numberOfLines={1} style={s.title}>{shop.name}</Text>}
+            onChangeText={value => { storeName.current.typed = value; }}
+            onSubmitEditing={() => { if (storeName.current.typed.trim()) renameStore(); }} onBlur={renameStore} /> : <Text accessibilityRole="header" numberOfLines={1} style={s.title}>{shop.name}</Text>}
         </View>
         <View style={s.headerActions}>
           <IconButton icon="share" label="Share shop" onPress={() => { setMenuOpen(false); setSharing(true); }} />
@@ -133,7 +136,7 @@ export function ShoppingList({ shop, back, replaced }: { shop: Shop; back: () =>
       </Pressable>
       {menuOpen && <View style={s.menuPosition}><EditingRegion onDismiss={() => setMenuOpen(false)}>
         <Animated.View entering={fadeIn} style={s.viewMenu}>
-          <Pressable accessibilityRole="button" style={s.menuOption} onPress={() => { setMenuOpen(false); setEditingStore(true); }}>
+          <Pressable accessibilityRole="button" style={s.menuOption} onPress={() => { setMenuOpen(false); storeName.current = { before: shop.name, typed: shop.name }; setEditingStore(true); }}>
             <Text style={s.link}>Rename store</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="All items" accessibilityHint="Shows every item this store has had, to add one back." style={s.menuOption}

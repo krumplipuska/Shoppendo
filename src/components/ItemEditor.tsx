@@ -74,9 +74,10 @@ export function AddItem({ shop, close, initialCategory, editingId, onAdded, onDu
     if (duplicate) { setDuplicate(false); onDuplicate?.(null); }
   };
   const add = (name: string) => {
-    if (editingId) {
+    // If another phone erased the item meanwhile, the sheet has become "Add item": add what was typed.
+    if (editingId && editing) {
       actions.renameItem(shop.id, editingId, name);
-      if (category !== editing?.groupId) actions.moveItem(shop.id, editingId, category, null, true);
+      if (category !== editing.groupId) actions.moveItem(shop.id, editingId, category, null, true);
       Keyboard.dismiss(); close();
     } else {
       // Already on the list: keep the text, flag the input and the item instead of adding a copy.

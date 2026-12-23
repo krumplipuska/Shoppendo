@@ -1,8 +1,8 @@
 {
   "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
   "build": {
-    "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
-    "production": { "autoIncrement": true, "android": { "buildType": "app-bundle" } }
+    "preview": { "env": { "APP_VARIANT": "dev" }, "distribution": "internal", "android": { "buildType": "apk" } },
+    "production": { "env": { "APP_VARIANT": "prod" }, "autoIncrement": true, "android": { "buildType": "app-bundle" } }
   },
   "submit": {
     "production": { "android": { "track": "internal", "releaseStatus": "draft" } }

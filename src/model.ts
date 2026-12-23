@@ -76,6 +76,9 @@ export function applyWrite(shop: Shop, write: Write): Shop {
     return { ...shop, items };
   }
   const current = write.target === 'shop' ? shop : shop[write.target][write.entityId];
+  // A patch to a record that is gone (erased on another phone) must not create a partial one:
+  // the saved lists would no longer load. New records always carry createdAt.
+  if (!current && write.data.createdAt === undefined) return shop;
   if (current && Object.entries(write.data).every(([key, value]) => {
     const previous = (current as Record<string, unknown>)[key];
     return Object.is(previous, value) || (Array.isArray(previous) && Array.isArray(value)

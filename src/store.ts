@@ -330,14 +330,19 @@ export const actions = {
   },
   renameItem(shopId: string, itemId: string, input: string) {
     const name = validName(input);
-    if (saved.shops.find(s => s.id === shopId)?.items[itemId]?.name === name) return;
+    const item = saved.shops.find(s => s.id === shopId)?.items[itemId];
+    // Another phone may have erased the item while it was being edited here.
+    if (!item || item.name === name) return;
     update({ shopId, target: 'items', entityId: itemId, data: { name, updatedAt: Date.now() } });
   },
   deleteItem(shopId: string, itemId: string) {
     const item = saved.shops.find(s => s.id === shopId)?.items[itemId];
     if (!item || item.deleted) return;
     update({ shopId, target: 'items', entityId: itemId, data: { deleted: true, updatedAt: Date.now() } });
-    offerUndo(`${item.name} deleted`, () => update({ shopId, target: 'items', entityId: itemId, data: { deleted: false, updatedAt: Date.now() } }));
+    offerUndo(`${item.name} deleted`, () => {
+      if (!saved.shops.find(s => s.id === shopId)?.items[itemId]) return; // Erased on another phone meanwhile.
+      update({ shopId, target: 'items', entityId: itemId, data: { deleted: false, updatedAt: Date.now() } });
+    });
   },
   // All items → delete: erase every record of this name from the store (list, Done, Missing and
   // removed copies) and forget its learned place, so it no longer appears anywhere. Undo puts it all back.
